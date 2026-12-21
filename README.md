@@ -6,6 +6,23 @@ Part of the **[Open-Source Arena](https://github.com/tarun-km/opensource-arena)*
 
 Status: **Build**: a real gap remains, and this project designs and builds the answer.
 
+## Run the first slice
+
+The first slice is a dependency-free web page that works offline once loaded. It has the Now / Next / Later
+schedule, step cards with checkboxes, an optional timer, spoken prompts, change alerts with a note and photo, a
+caregiver editor, a print view, and six languages (English, Hindi, Tamil, Telugu, Bengali, Marathi).
+
+```powershell
+cd picture-routine
+node --test test/        # unit tests for the routine logic
+# then open index.html in a browser, or serve the folder:
+npx --yes serve .
+```
+
+Data stays in the browser's local storage. Photos are shrunk on the device before saving. Translations are first
+drafts and need review by native speakers before release. Symbols (ARASAAC), recorded voice, Piper TTS, alarms,
+the Android app and the PDF export are not in this slice yet.
+
 ## At a glance
 
 | Metric | Value |
