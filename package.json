@@ -1,0 +1,13 @@
+{
+  "name": "picture-routine",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Offline picture-and-voice day plan for people who need visual schedules",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test test/model.test.js",
+    "check:browser": "node --experimental-websocket tools/browser-check.mjs"
+  },
+  "engines": { "node": ">=20.10" }
+}

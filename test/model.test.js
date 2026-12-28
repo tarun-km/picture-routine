@@ -1,109 +1,164 @@
-// Run with: node --test test/
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../src/model.js');
-const I = require('../src/i18n.js');
+const S = require('../src/strings.js');
+const R = require('../src/routines.js');
+const { P, CHOICES } = require('../src/pictures.js');
 
-const block = (title, start, steps) => M.makeBlock({ title, start, steps: (steps || []).map((s) => ({ text: s })) });
+const MON = new Date(2026, 11, 28); // a Monday
+const block = (id, time, extra = {}) => ({ id, key: null, title: id, pic: 'dot', photo: null, sound: null, time, len: 30, days: [...M.ALL_DAYS], steps: [], ...extra });
+const steps = (...ids) => ids.map((id) => ({ id, title: id, pic: 'dot', mins: null }));
+const plan = () => [block('tea', '16:00'), block('wash', '07:00', { steps: steps('a', 'b') }), block('eat', '07:30')];
+const names = (list) => list.map((b) => b.id);
 
-test('parseTime accepts HH:MM and rejects bad input', () => {
+test('times: only real HH:MM is accepted', () => {
   assert.equal(M.parseTime('07:30'), 450);
-  assert.equal(M.parseTime('7:05'), 425);
-  assert.equal(M.parseTime('24:00'), null);
-  assert.equal(M.parseTime('7.30'), null);
-  assert.equal(M.parseTime(''), null);
+  for (const bad of ['24:00', '7.30', '', null, '12:60']) assert.equal(M.parseTime(bad), null);
+  assert.equal(M.toHHMM(425), '07:05');
 });
 
-test('makeBlock trims text and clamps timer minutes', () => {
-  const b = M.makeBlock({ title: '  Breakfast ', start: '07:30', minutes: 999 });
-  assert.equal(b.title, 'Breakfast');
-  assert.equal(b.minutes, 240);
-  assert.equal(M.makeBlock({ title: 'x', start: '07:30' }).minutes, null);
+test('the day list is in time order and only has that weekday', () => {
+  const p = [...plan(), block('sunday', '06:00', { days: [0] })];
+  assert.deepEqual(names(M.dayList(p, {}, MON)), ['wash', 'eat', 'tea']);
+  assert.equal(M.dayList(p, {}, M.addDays(MON, 6))[0].id, 'sunday');
 });
 
-test('validateBlock reports a missing title and a bad time', () => {
-  assert.deepEqual(M.validateBlock(M.makeBlock({ title: '', start: 'nope' })), ['title', 'start']);
-  assert.deepEqual(M.validateBlock(block('Tea', '16:00')), []);
+test('now ends when the time is over, so an old activity is not shown all night', () => {
+  const list = M.dayList(plan(), {}, MON);
+  assert.equal(M.split(list, 6 * 60).now, null);
+  assert.equal(M.split(list, 7 * 60).now.id, 'wash');
+  assert.equal(M.split(list, 7 * 60 + 30).now.id, 'eat');
+  const gap = M.split(list, 10 * 60);
+  assert.equal(gap.now, null);
+  assert.equal(gap.next.id, 'tea');
+  assert.deepEqual(names(gap.earlier), ['wash', 'eat']);
+  const night = M.split(list, 23 * 60);
+  assert.equal(night.now, null);
+  assert.equal(night.next, null);
 });
 
-test('sortBlocks orders by start time and keeps equal times in order', () => {
-  const sorted = M.sortBlocks([block('C', '09:00'), block('A', '07:00'), block('B', '07:00')]);
-  assert.deepEqual(sorted.map((b) => b.title), ['A', 'B', 'C']);
-});
-
-test('nowNextLater: before the first block nothing is now', () => {
-  const blocks = [block('Wash', '07:00'), block('Eat', '07:30'), block('Dress', '08:15')];
-  const s = M.nowNextLater(blocks, 6 * 60);
+test('now ends early when every step is done', () => {
+  const list = M.dayList(plan(), {}, MON);
+  assert.equal(M.split(list, 425, { wash: ['a'] }).now.id, 'wash');
+  const s = M.split(list, 425, { wash: ['a', 'b'] });
   assert.equal(s.now, null);
-  assert.equal(s.next.title, 'Wash');
-  assert.equal(s.later.length, 2);
+  assert.equal(s.next.id, 'eat');
 });
 
-test('nowNextLater: during a block, now/next/later move on', () => {
-  const blocks = [block('Wash', '07:00'), block('Eat', '07:30'), block('Dress', '08:15'), block('Leave', '08:45')];
-  const s = M.nowNextLater(blocks, 7 * 60 + 40);
-  assert.equal(s.now.title, 'Eat');
-  assert.equal(s.next.title, 'Dress');
-  assert.deepEqual(s.later.map((b) => b.title), ['Leave']);
-});
-
-test('nowNextLater: after the last block, nothing is next', () => {
-  const s = M.nowNextLater([block('Wash', '07:00')], 23 * 60);
-  assert.equal(s.now.title, 'Wash');
-  assert.equal(s.next, null);
-  assert.deepEqual(s.later, []);
-});
-
-test('toggleStep flips one step without changing the original', () => {
-  const b = block('Brush', '07:00', ['Get brush', 'Add paste']);
-  const id = b.steps[0].id;
-  const once = M.toggleStep(b, id);
-  assert.equal(once.steps[0].done, true);
-  assert.equal(b.steps[0].done, false);
-  assert.equal(M.toggleStep(once, id).steps[0].done, false);
-});
-
-test('stepProgress counts done steps and knows when complete', () => {
-  let b = block('Brush', '07:00', ['a', 'b']);
-  assert.deepEqual(M.stepProgress(b), { done: 0, total: 2, complete: false });
-  b = M.toggleStep(M.toggleStep(b, b.steps[0].id), b.steps[1].id);
-  assert.deepEqual(M.stepProgress(b), { done: 2, total: 2, complete: true });
-  assert.equal(M.stepProgress(block('Empty', '07:00')).complete, false);
-});
-
-test('markChanged and clearChanged', () => {
-  const b = block('Bath', '18:00');
-  const c = M.markChanged(b, '  Bath moved to 19:00  ', null);
-  assert.equal(c.changed.note, 'Bath moved to 19:00');
-  assert.equal(M.clearChanged(c).changed, null);
-});
-
-test('add, remove and replace blocks keep the routine sorted', () => {
-  let r = { name: 'Day', blocks: [block('Eat', '07:30')] };
-  r = M.addBlock(r, block('Wash', '07:00'));
-  assert.deepEqual(r.blocks.map((b) => b.title), ['Wash', 'Eat']);
-  r = M.replaceBlock(r, Object.assign({}, r.blocks[0], { start: '09:00' }));
-  assert.deepEqual(r.blocks.map((b) => b.title), ['Eat', 'Wash']);
-  r = M.removeBlock(r, r.blocks[0].id);
-  assert.deepEqual(r.blocks.map((b) => b.title), ['Wash']);
-});
-
-test('timerRemaining counts down and never goes negative', () => {
-  assert.equal(M.timerRemaining(300, 1000, 1000), 300);
-  assert.equal(M.timerRemaining(300, 1000, 61000), 240);
-  assert.equal(M.timerRemaining(300, 1000, 9999999), 0);
-});
-
-test('every language has every English key', () => {
-  const keys = Object.keys(I.LANGS.en);
-  for (const code of Object.keys(I.LANGS)) {
-    for (const k of keys) {
-      assert.ok(I.LANGS[code][k] !== undefined && I.LANGS[code][k] !== '', `${code} is missing ${k}`);
-    }
+test('every item of the day is in exactly one group', () => {
+  const changes = M.setChange({}, MON, 'eat', { type: 'cancelled', reason: 'other' });
+  const list = M.dayList(plan(), changes, MON);
+  for (let m = 0; m < 1440; m += 7) {
+    const s = M.split(list, m);
+    assert.deepEqual(names([s.now, s.next, ...s.later, ...s.earlier].filter(Boolean)).sort(), ['eat', 'tea', 'wash']);
   }
 });
 
-test('t falls back to English for an unknown language or key', () => {
-  assert.equal(I.t('xx', 'start'), I.LANGS.en.start);
-  assert.equal(I.t('hi', 'start'), I.LANGS.hi.start);
+test('progress: an activity without steps counts as one step', () => {
+  assert.deepEqual(M.progress(block('x', '10:00'), []), { done: 0, total: 1, complete: false, nextIndex: 0 });
+  assert.equal(M.progress(block('x', '10:00'), ['x']).complete, true);
+  assert.equal(M.progress(plan()[1], ['a']).nextIndex, 1);
+  assert.equal(M.progress(plan()[1], ['b']).nextIndex, 0);
+});
+
+test('a cancelled activity stays visible but is never now or next', () => {
+  const changes = M.setChange({}, MON, 'eat', { type: 'cancelled', reason: 'unwell' });
+  const s = M.split(M.dayList(plan(), changes, MON), 420);
+  assert.equal(s.next.id, 'tea');
+  assert.equal(s.later[0].id, 'eat');
+  assert.equal(s.later[0].cancelled, true);
+});
+
+test('a replaced activity keeps the old one for the before-and-after picture', () => {
+  const changes = M.setChange({}, MON, 'wash', { type: 'replaced', title: 'Game', pic: 'game', reason: 'rain' });
+  const b = M.dayList(plan(), changes, MON)[0];
+  assert.deepEqual([b.title, b.planned.title, b.steps.length, b.change.seen], ['Game', 'wash', 0, false]);
+});
+
+test('a change is only for its own date and can be removed', () => {
+  const changes = M.setChange({}, MON, 'tea', { type: 'moved', time: '06:00', reason: 'late' });
+  assert.equal(M.dayList(plan(), changes, MON)[0].id, 'tea');
+  assert.equal(M.dayList(plan(), changes, M.addDays(MON, 1))[2].id, 'tea');
+  assert.equal(M.dayList(plan(), M.setChange(changes, MON, 'tea', null), MON)[2].id, 'tea');
+});
+
+test('running late moves only what has not started, twice if asked, and keeps other changes', () => {
+  let c = M.setChange({}, MON, 'tea', { type: 'replaced', title: 'Juice', pic: 'glass', reason: 'closed' });
+  c = M.runLate(plan(), c, MON, 425, 15);
+  c = M.runLate(plan(), c, MON, 425, 10);
+  const list = M.dayList(plan(), c, MON);
+  assert.deepEqual(list.map((b) => b.time), ['07:00', '07:55', '16:25']);
+  assert.equal(list[2].title, 'Juice');
+  assert.equal(list[2].change.reason, 'closed');
+  assert.equal(list[1].change.reason, 'late');
+});
+
+test('running late refuses to go past midnight or to move nothing', () => {
+  assert.equal(M.runLate([block('x', '23:30')], {}, MON, 600, 30), null);
+  assert.equal(M.runLate(plan(), {}, MON, 1000, 10), null);
+});
+
+test('the warning comes only in the last five minutes', () => {
+  const next = block('x', '10:00');
+  assert.deepEqual([594, 595, 599, 600].map((m) => M.warning(next, m)), [null, 5, 1, null]);
+  assert.equal(M.warning(null, 0), null);
+});
+
+test('ticks from past days are dropped', () => {
+  assert.deepEqual(Object.keys(M.prune({ '2026-12-27': {}, '2026-12-28': {}, '2026-12-29': {} }, MON)), ['2026-12-28', '2026-12-29']);
+});
+
+test('a plan file survives sending and opening', () => {
+  const p = R.demoPlan();
+  p[0].photo = 'data:image/jpeg;base64,AAAA';
+  p[0].steps[0].sound = 'data:audio/webm;codecs=opus;base64,AAAA';
+  p[1].title = '<b>"நாஷ்டா"</b>';
+  const got = M.readFile(M.writeFile(p, 'x')).plan;
+  const strip = (list) => list.map(({ id, steps: st, ...b }) => ({ ...b, steps: st.map(({ id: _, ...s }) => s) }));
+  assert.deepEqual(strip(got), strip(p));
+  const ids = got.flatMap((b) => [b.id, ...b.steps.map((s) => s.id)]);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('a broken or hostile file cannot get in', () => {
+  for (const bad of ['', '{', 'null', '[]', '{"app":"other"}', '{"app":"picture-routine","plan":[]}', '{"app":"picture-routine","plan":[null,3,{"title":"x"}]}']) {
+    assert.equal(M.readFile(bad), null, bad);
+  }
+  const got = M.readFile(JSON.stringify({ app: 'picture-routine', plan: [{
+    id: '"><img>', title: 'x', time: '9:00', pic: '"><script>', photo: 'https://evil.example/x.png', sound: 'javascript:1', days: [9], len: 1e9,
+    steps: [{ title: 's', mins: -4, photo: 'data:image/svg+xml;base64,AAAA' }, null],
+  }] })).plan[0];
+  assert.match(got.id, /^x[a-z0-9]+$/);
+  assert.deepEqual([got.pic, got.photo, got.sound, got.days.length, got.len, got.time], ['dot', null, null, 7, 30, '09:00']);
+  assert.deepEqual([got.steps.length, got.steps[0].mins, got.steps[0].photo], [1, null, null]);
+});
+
+test('timer never goes below zero', () => {
+  assert.equal(M.secondsLeft(61000, 1000), 60);
+  assert.equal(M.secondsLeft(1000, 9000), 0);
+});
+
+test('every language has every text, with the same placeholders', () => {
+  const holes = (s) => (s.match(/\{[a-z]\}/g) || []).sort().join();
+  for (const [lang, table] of Object.entries(S.TEXT)) {
+    for (const [key, en] of Object.entries(S.TEXT.en)) {
+      assert.ok(table[key] && table[key].trim(), `${lang} ${key}`);
+      assert.equal(holes(table[key]), holes(en), `${lang} ${key}`);
+      assert.ok(!table[key].includes('|'), `${lang} ${key}`);
+    }
+  }
+  assert.equal(S.t('hi', 'mins', { n: 5 }), '5 मिनट');
+});
+
+test('every text and picture that the code names exists', () => {
+  const fs = require('node:fs');
+  const app = fs.readFileSync(require.resolve('../src/app.js'), 'utf8');
+  for (const m of app.matchAll(/\b[tT]\('([A-Za-z_0-9]+)'/g)) assert.ok(S.TEXT.en[m[1]], m[1]);
+  for (const m of app.matchAll(/\b(?:btn|link)\('[^']+', '([a-z]+)', '([A-Za-z]+)'/g)) { assert.ok(P[m[1]], m[1]); assert.ok(S.TEXT.en[m[2]], m[2]); }
+  for (const r of M.REASONS) assert.ok(S.TEXT.en[`rs_${r}`]);
+  for (const c of CHOICES) assert.ok(P[c], c);
+  for (const [k, pic, time, , st] of Object.values(R.R)) {
+    assert.ok(S.TEXT.en[k] && P[pic] && M.parseTime(time) !== null, k);
+    for (const [sk, sp] of st) assert.ok(S.TEXT.en[sk] && P[sp], sk);
+  }
 });
