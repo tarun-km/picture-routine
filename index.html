@@ -3,28 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f3ec">
+  <meta name="theme-color" content="#eceff0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'">
   <title>Picture Routine</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="top">
-    <h1 id="app-title">Picture Routine</h1>
-    <div class="top-actions">
-      <label class="lang-label"><span id="lang-label">Language</span>
-        <select id="lang"></select>
-      </label>
-      <button type="button" id="btn-edit" class="btn">Edit routine</button>
-      <button type="button" id="btn-print" class="btn">Print schedule</button>
-    </div>
-  </header>
-
-  <main id="view"></main>
-
-  <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-
+  <main id="main"></main>
+  <div id="live" class="sr" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="ask" aria-labelledby="ask-text">
+    <p id="ask-text"></p>
+    <div class="row"><button type="button" class="btn" id="ask-no"></button><button type="button" class="btn main" id="ask-yes"></button></div>
+  </dialog>
+  <input type="file" id="pick-photo" accept="image/*" hidden>
+  <input type="file" id="pick-plan" accept=".txt,.json,text/plain,application/json" hidden>
+  <script src="src/strings.js"></script>
+  <script src="src/pictures.js"></script>
+  <script src="src/routines.js"></script>
   <script src="src/model.js"></script>
-  <script src="src/i18n.js"></script>
+  <script src="src/device.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

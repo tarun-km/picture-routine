@@ -1,0 +1,5 @@
+{
+  "name": "Picture Routine", "short_name": "Routine", "start_url": "./index.html", "scope": "./", "display": "standalone",
+  "background_color": "#eceff0", "theme_color": "#eceff0",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
