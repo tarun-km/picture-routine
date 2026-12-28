@@ -6,22 +6,72 @@ Part of the **[Open-Source Arena](https://github.com/tarun-km/opensource-arena)*
 
 Status: **Build**: a real gap remains, and this project designs and builds the answer.
 
-## Run the first slice
+## Run the MVP
 
-The first slice is a dependency-free web page that works offline once loaded. It has the Now / Next / Later
-schedule, step cards with checkboxes, an optional timer, spoken prompts, change alerts with a note and photo, a
-caregiver editor, a print view, and six languages (English, Hindi, Tamil, Telugu, Bengali, Marathi).
+You need [Node.js](https://nodejs.org) 20.10 or newer. There is nothing to install.
 
 ```powershell
+git clone -b mvp-v1 https://github.com/tarun-km/picture-routine.git
 cd picture-routine
-node --test test/        # unit tests for the routine logic
-# then open index.html in a browser, or serve the folder:
-npx --yes serve .
+npm start            # then open http://127.0.0.1:8420/
+npm test             # tests of the day logic, texts and plan files
+npm run check:browser   # drives the app in Chrome and remakes the screenshots
 ```
 
-Data stays in the browser's local storage. Photos are shrunk on the device before saving. Translations are first
-drafts and need review by native speakers before release. Symbols (ARASAAC), recorded voice, Piper TTS, alarms,
-the Android app and the PDF export are not in this slice yet.
+If port 8420 is busy: `npm start 8421`. To see another time of day, add it to the address: `http://127.0.0.1:8420/?at=16:05`.
+
+It opens with an example day. **Set up** (top right) is the caregiver's side.
+
+| Today | When the plan changes | One step at a time |
+|---|---|---|
+| ![Today screen: Make tea is now, with a ring showing the time left](docs/screenshots/today.png) | ![Change card: the walk is crossed out and a game at home is shown instead, because it is raining](docs/screenshots/change.png) | ![Step 4 of 5: wait for it to cool, with a five-minute timer](docs/screenshots/step.png) |
+
+| Edit an activity | Change one day | Ready-made activities |
+|---|---|---|
+| ![Editor with name, time, days and steps](docs/screenshots/edit.png) | ![Form: which day, what is different, why](docs/screenshots/change-form.png) | ![Grid of ready-made activities](docs/screenshots/add.png) |
+
+| Tamil | Hindi, largest text | Settings |
+|---|---|---|
+| ![Today screen in Tamil](docs/screenshots/today-tamil.png) | ![Today screen in Hindi with the largest text](docs/screenshots/today-hindi-largest.png) | ![Settings for language, text size and voice](docs/screenshots/settings.png) |
+
+![Today screen on a tablet or computer](docs/screenshots/today-wide.png)
+![The caregiver's plan screen](docs/screenshots/plan.png)
+![Picture plan for printing](docs/screenshots/print.png)
+
+### What works
+
+- Now, Next, Later and Earlier, with a five-minute warning while the app is open. Ticks start fresh each day
+- Step cards with picture, voice, optional timer, Done and Back; closing the app does not lose the place
+- Changes for today or tomorrow (not today, new time, something else instead) with a reason, shown until the person taps OK
+- Running late: moves the rest of the day
+- Caregiver editor: 13 ready-made activities, own photos, recorded voice, days of the week
+- Send the plan as a file and open it on another phone; print a picture plan
+- Six languages, three text sizes, and it opens with no internet after the first visit
+- Everything stays on the phone. A file leaves it only when you press Send
+
+### What is mock or draft
+
+- The example day is invented
+- **Hindi, Tamil, Telugu, Bengali and Marathi texts are DRAFT.** They were written by AI and no native speaker has checked them. All texts are in [src/strings.js](src/strings.js), one row each, so they are easy to correct
+- The routines are DRAFT too. No occupational therapist or special educator has reviewed the steps
+- The pictures are simple drawings made for this project, not a tested symbol set such as ARASAAC
+
+### What is not built yet
+
+- Android app, and reminders when the app is closed or the phone is locked. **Do not use this for medicines or emergencies**
+- Live updates from the caregiver's phone: the plan is sent as a file by hand, and opening one replaces the plan. One-day changes are not in the file
+- ARASAAC symbols, Piper voices, a first-then board, QR sharing. PDF is only through the print window's "Save as PDF"
+- A lock on the caregiver side: it has a warning page, not a password
+
+### What is not tested
+
+- Nobody with a disability, and no family, has used it
+- Only desktop Chrome has been tried, at phone sizes. Not a real phone, a screen reader or a printer
+- Voices: the app uses only voices stored on the phone, and we have not listened to any. If there is none for the language it says so, and you can record your own
+
+How we got here: [the problem](docs/mvp/01-problem.md), [what exists](docs/mvp/02-landscape.md), [what we chose](docs/mvp/03-solution.md).
+The look follows the calm cards of the [Luna](https://rondesignlab.com/cases/luna-mobile-app-smart-ring-health-tracking-ui) and
+[Veri](https://rondesignlab.com/cases/veri-healthcare-cgm-tracker-app) case studies; no images or fonts were copied.
 
 ## At a glance
 
